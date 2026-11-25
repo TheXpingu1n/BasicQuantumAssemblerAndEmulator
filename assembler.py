@@ -1,7 +1,8 @@
 from dataclasses import dataclass
+import math
 from typing import List, Dict, Any
 import re
-
+from unittest import case
 
 @dataclass
 class Instruction:
@@ -11,6 +12,11 @@ class Instruction:
 
 
 class QuantumAssembler:
+    RESERVED_KEYWORDS = {
+        "INITIALIZE", "SELECT", "TENSOR", "CONCAT", "INVERSE",
+        "APPLY", "MEASURE", "IF", "THEN", "ELSE", "WHILE", "COPY",
+        "H", "CNOT"
+    }
     def __init__(self):
         # Symbol tables for semantic validation
         self.registers: Dict[str, int] = {}         # reg_name -> num_qubits
@@ -50,7 +56,7 @@ class QuantumAssembler:
                     if len(tokens) == 1:
                         raise SyntaxError(f"Line {line_num}: Too few arguments for INITIALIZE.")
 
-                    reg_name = self.validate_identifier(tokens[1])
+                    reg_name = self.validate_identifier(tokens[1], line_num)
 
                     if len(tokens) == 2:
                         qubits, state = 8, "0" * 8
@@ -78,8 +84,8 @@ class QuantumAssembler:
                     if len(tokens) != 5:
                         raise SyntaxError(f"Line {line_num}: SELECT requires exactly 4 arguments.")
 
-                    s = self.validate_identifier(tokens[1])  # New subregister name
-                    r = self.validate_identifier(tokens[2])  # Source register or subregister
+                    s = self.validate_identifier(tokens[1], line_num)  # New subregister name
+                    r = self.validate_identifier(tokens[2], line_num)  # Source register or subregister
 
                     if not tokens[3].isdigit():
                         raise SyntaxError(f"Line {line_num}: OFFSET must be a non-negative integer.")
@@ -109,15 +115,92 @@ class QuantumAssembler:
                         line_num=line_num
                     ))
                 case "TENSOR":
-                    pass  # Placeholder for TENSOR parsing logic
+                    if len(tokens) != 4:
+                        raise SyntaxError(f"Line {line_num}: TENSOR requires exactly 3 arguments.")
+                    # U TENSOR U1 U2 Calculates the tensor product of two matrices
+
+                    u = self.validate_identifier(tokens[0], line_num)
+                    dim1 = self._get_matrix_dim(tokens[2], line_num)
+                    dim2 = self._get_matrix_dim(tokens[3], line_num)
+
+
+                    self.matrices[u] = dim1 * dim2
+                    instructions.append(Instruction(
+                        opcode="TENSOR",
+                        args={"result": u, "matrix1": tokens[2], "matrix2": tokens[3]},
+                        line_num=line_num
+                    ))
                 case "CONCAT":
-                    pass  # Placeholder for CONCAT parsing logic
+                    if len(tokens) != 4:
+                        raise SyntaxError(f"Line {line_num}: CONCAT requires exactly 3 arguments.")
+                    # U CONCAT U1 U2 Calculates the sequential composite operator 
+                    # U = U2 * U1
+                    u = self.validate_identifier(tokens[0], line_num)
+
+                    dim1 = self._get_matrix_dim(tokens[2], line_num)
+                    dim2 = self._get_matrix_dim(tokens[3], line_num)
+
+                    if dim1 != dim2:
+                        raise ValueError(f"Line {line_num}: Matrix dimensions must match for CONCAT.")
+
+                    self.matrices[u] = dim2
+
+                    instructions.append(Instruction(
+                        opcode="CONCAT",
+                        args={"result": u, "matrix1": tokens[3], "matrix2": tokens[2]},
+                        line_num=line_num
+                    ))
                 case "INVERSE":
-                    pass  # Placeholder for INVERSE parsing logic
+                    # U INVERSE U1
+                    if len(tokens) != 3:
+                        raise SyntaxError(f"Line {line_num}: INVERSE requires exactly 2 arguments.")
+                    
+                    u1_dim = self._get_matrix_dim(tokens[2], line_num)  # Validate U1 exists
+                    u = self.validate_identifier(tokens[0], line_num)
+                    self.matrices[u] = u1_dim  # The inverse has the same dimension as the original matrix
+                    instructions.append(Instruction(
+                        opcode="INVERSE",
+                        args={"result": u, "matrix": tokens[2]},
+                        line_num=line_num
+                    ))
                 case "APPLY":
-                    pass  # Placeholder for APPLY parsing logic
+                    if len(tokens) != 3:
+                        raise SyntaxError(f"Line {line_num}: APPLY requires syntax 'APPLY U R'.")
+                    u_dim = self._get_matrix_dim(tokens[1], line_num)
+                    r = tokens[2]
+
+                    if r in self.registers:
+                        target_qubits = self.registers[r]
+                    elif r in self.subregisters:
+                        target_qubits = self.subregisters[r][2]
+                    else:
+                        raise SyntaxError(f"Line {line_num}: Register '{r}' is not initialized.")
+
+                    if u_dim != 2 ** target_qubits:
+                        raise ValueError(
+                            f"Line {line_num}: Matrix dimension ({u_dim}x{u_dim}) does not match "
+                            f"'{r}' ({target_qubits} qubits -> {2 ** target_qubits}x{2 ** target_qubits})."
+                        )
+
+                    instructions.append(Instruction(
+                        opcode="APPLY",
+                        args={"matrix": tokens[1], "register": r},
+                        line_num=line_num
+                    ))
                 case "MEASURE":
-                    pass  # Placeholder for MEASURE parsing logic
+                    # MEASURE R RES
+                    if len(tokens) != 3:
+                        raise SyntaxError(f"Line {line_num}: MEASURE requires syntax 'MEASURE R RES'.")
+                    r = tokens[1]
+                    res = self.validate_identifier(tokens[2], line_num)
+                    if r not in self.registers and r not in self.subregisters:
+                        raise SyntaxError(f"Line {line_num}: Register '{r}' is not initialized.")
+                    self.classical_vars.add(res)
+                    instructions.append(Instruction(
+                        opcode="MEASURE",
+                        args={"register": r, "result": res},
+                        line_num=line_num
+                    ))
                 case "IF":
                     pass  # Placeholder for IF parsing logic
                 case "WHILE":
@@ -127,8 +210,75 @@ class QuantumAssembler:
 
         return instructions
 
-    @staticmethod
-    def validate_identifier(s: str) -> str:
-        if not s.isidentifier():
-            raise ValueError(f"Invalid identifier '{s}'.")
+
+
+    def _get_matrix_dim(self, name: str, line_num: int) -> int:
+        # 1. Check if stored in self.matrices (built-in or user-defined)
+        if name in self.matrices:
+            return self.matrices[name]
+
+        # 2. Check Phase Shift gate: R(theta) -> always 2x2
+        if name.startswith("R(") and name.endswith(")"):
+            self._parse_angle(name[2:-1], line_num)  # Validates angle at compile time
+            return 2
+
+        # 3. Check dynamic Identity matrix: I16, I32, I_8, ...
+        if name.startswith("I"):
+            num_part = name[1:].lstrip("_")
+            if num_part.isdigit():
+                dim = int(num_part)
+                # Verify dim is a power of 2 (2, 4, 8, 16, ...)
+                if dim >= 2 and (dim & (dim - 1)) == 0:
+                    return dim
+                raise ValueError(f"Line {line_num}: Identity dimension '{dim}' must be a power of 2.")
+        raise ValueError(f"Line {line_num}: Unknown matrix or gate '{name}'.")
+    
+    @classmethod
+    def validate_identifier(cls, s: str, line_num: int = 0) -> str:
+        prefix = f"Line {line_num}: " if line_num else ""
+
+        if not s:
+            raise ValueError(f"{prefix}Identifier cannot be empty.")
+
+        first = s[0]
+        if not (('a' <= first <= 'z') or ('A' <= first <= 'Z') or first == '_'):
+            raise ValueError(f"{prefix}Invalid identifier '{s}': must start with an ASCII letter or '_'.")
+
+        for ch in s[1:]:
+            if not (('a' <= ch <= 'z') or ('A' <= ch <= 'Z') or ('0' <= ch <= '9') or ch == '_'):
+                raise ValueError(f"{prefix}Invalid identifier '{s}': contains invalid character '{ch}'.")
+
+        if s.upper() in cls.RESERVED_KEYWORDS:
+            raise ValueError(f"{prefix}Invalid identifier '{s}': cannot use a reserved keyword or built-in gate name.")
+
         return s
+
+    def _parse_angle(self, expr: str, line_num: int) -> float:
+            s = expr.replace(" ", "").lower()
+            if not s:
+                raise ValueError(f"Line {line_num}: Angle inside R(...) cannot be empty.")
+
+            # Handle trailing 'pi' attached without '*': e.g., '1/4pi' -> '1/4*pi'
+            if s.endswith("pi") and len(s) > 2 and s[-3] not in ("*", "/"):
+                s = s[:-2] + "*pi"
+
+            try:
+                result = 1.0
+                for factor in s.split("*"):
+                    if not factor:
+                        raise ValueError
+                    if "/" in factor:
+                        parts = factor.split("/")
+                        if len(parts) != 2:
+                            raise ValueError
+                        num = math.pi if parts[0] == "pi" else (-math.pi if parts[0] == "-pi" else float(parts[0]))
+                        den = math.pi if parts[1] == "pi" else (-math.pi if parts[1] == "-pi" else float(parts[1]))
+                        if den == 0:
+                            raise ValueError
+                        result *= num / den
+                    else:
+                        val = math.pi if factor == "pi" else (-math.pi if factor == "-pi" else float(factor))
+                        result *= val
+                return result
+            except ValueError:
+                raise ValueError(f"Line {line_num}: Invalid angle expression 'R({expr})'.")
