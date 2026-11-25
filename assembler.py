@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from typing import List, Dict, Any
+from unittest import case
 
 
 @dataclass
@@ -19,28 +20,27 @@ class QuantumAssembler:
         }
         self.classical_vars: set = set()            # RES identifiers populated by MEASURE
 
-    def tokenize(self, source_code: str) -> List[tuple]:
+    def tokenize(self, source_code: str) -> list:
         """Strip '//' comments and blank lines; return list of (line_num, clean_line)."""
-        pass
+        lines = []
+        for line_num, raw in enumerate(source_code.splitlines(), start=1):
+            clean = raw.split("//")[0].strip()
+            if clean:
+                lines.append((line_num, clean.split()))
+        return lines
 
-    def parse(self, source_code: str) -> List[Instruction]:
+    def parse(self, source_code: str) -> list:
         """Entry point: parse and validate source code into a structured instruction list."""
-        pass
+        instructions = []
 
-    def _parse_block(self, lines: List[tuple], start_idx: int, stop_on_brace: bool) -> tuple:
-        """Recursively parse nested control blocks such as WHILE { ... }."""
-        pass
+        for line_num, tokens in self.tokenize(source_code):
+            op = tokens[0]
 
-    def _parse_single_command(self, line: str, line_num: int) -> Instruction:
-        """
-        Parse a single instruction, update symbol tables, and enforce rules:
-        - Reject COPY instructions (No-Cloning Theorem).
-        - Validate SELECT bounds (offset + count <= parent_size).
-        - Enforce dimensionality match (2^k x 2^k) between operator and target in APPLY.
-        - Ensure registers, matrices, and classical variables are declared before use.
-        """
-        pass
+            match op:
+                case "INITIALIZE":
+                    
+                    pass
+                case _:
+                    raise SyntaxError(f"Line {line_num}: Unknown instruction '{op}'")
 
-    def _resolve_matrix_dim(self, name: str, line_num: int) -> int:
-        """Return dimension for stored matrices or dynamic gates like I_n and R(theta)."""
-        pass
+        return instructions
