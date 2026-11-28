@@ -33,7 +33,7 @@ def main():
     args = parser.parse_args()
 
     try:
-        with open(args.file, encoding="utf-8") as f:
+        with open(args.file, encoding="utf-8-sig") as f:
             source = f.read()
     except FileNotFoundError:
         print(f"File not found: {args.file}")

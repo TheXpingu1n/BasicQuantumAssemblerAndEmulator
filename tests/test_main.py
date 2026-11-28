@@ -34,7 +34,7 @@ class TestRunSource:
         def boom(self, instructions):
             raise RuntimeError("simulated internal failure")
 
-        monkeypatch.setattr(QuantumEmulator, "execute", boom)
+        monkeypatch.setattr(cli.QuantumEmulator, "execute", boom)
         code = cli.run_source("INITIALIZE Q 1")
         out = capsys.readouterr().out
         assert code == 1
