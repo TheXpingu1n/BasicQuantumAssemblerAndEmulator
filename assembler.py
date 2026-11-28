@@ -43,6 +43,7 @@ class QuantumAssembler:
         return lines
 
     def parse(self, source_code: str) -> list:
+        self.__init__() # start every program with clean symbol tables
         instructions = []
 
         for line_num, tokens in self.tokenize(source_code):
@@ -65,6 +66,9 @@ class QuantumAssembler:
         else:
             op = tokens[0].upper()
 
+        if op == "INITIALIZER":
+            op = "INITIALIZE"
+
         match op:
             case "INITIALIZE":
                 if len(tokens) > 3:
@@ -74,16 +78,20 @@ class QuantumAssembler:
 
                 reg_name = self.validate_identifier(tokens[1], line_num)
 
+                if reg_name in self.registers or reg_name in self.subregisters or reg_name in self.classical_vars:
+                    raise ValueError(f"Line {line_num}: '{reg_name}' is already in use; choose a different name.")
+
                 if len(tokens) == 2:
                         qubits, state = 8, "0" * 8
                 else:
                     arg = tokens[2]
                     clean_bits = arg[1:-1] if (arg.startswith("[") and arg.endswith("]")) else arg
 
-                    if re.fullmatch(r"[01]+", clean_bits) and (arg.startswith("[") or len(clean_bits) > 1):
+                    if re.fullmatch(r"\[[01]+\]", arg):
+                        clean_bits = arg[1:-1]
                         qubits = len(clean_bits)
                         state = clean_bits
-                    elif arg.isdigit() and int(arg) > 0:
+                    elif re.fullmatch(r"[0-9]+", arg) and int(arg) > 0:
                         qubits = int(arg)
                         state = "0" * qubits
                     else:
@@ -102,9 +110,12 @@ class QuantumAssembler:
                 s = self.validate_identifier(tokens[1], line_num)  # New subregister name
                 r = self.validate_identifier(tokens[2], line_num)  # Source register or subregister
 
-                if not tokens[3].isdigit():
+                if s in self.registers or s in self.classical_vars:
+                    raise ValueError(f"Line {line_num}: '{s}' is already in use; choose a different name.")
+
+                if not re.fullmatch(r"[0-9]+", tokens[3]):
                     raise SyntaxError(f"Line {line_num}: OFFSET must be a non-negative integer.")
-                if not tokens[4].isdigit() or int(tokens[4]) <= 0:
+                if not re.fullmatch(r"[0-9]+", tokens[4]) or int(tokens[4]) <= 0:
                     raise SyntaxError(f"Line {line_num}: NUMQUBITS must be a positive integer.")
 
                 offset = int(tokens[3])
@@ -203,6 +214,10 @@ class QuantumAssembler:
                     raise SyntaxError(f"Line {line_num}: MEASURE requires syntax 'MEASURE R RES'.")
                 r = tokens[1]
                 res = self.validate_identifier(tokens[2], line_num)
+
+                if res in self.registers or res in self.subregisters:
+                    raise ValueError(f"Line {line_num}: '{res}' is already used as a register name.")
+
                 if r not in self.registers and r not in self.subregisters:
                     raise SyntaxError(f"Line {line_num}: Register '{r}' is not initialized.")
                 self.classical_vars.add(res)
@@ -309,7 +324,7 @@ class QuantumAssembler:
         # 3. Check dynamic Identity matrix: I16, I32, I_8, ...
         if name.startswith("I"):
             num_part = name[1:].lstrip("_")
-            if num_part.isdigit():
+            if re.fullmatch(r"[0-9]+", num_part):
                 dim = int(num_part)
                 # Verify dim is a power of 2 (2, 4, 8, 16, ...)
                 if dim >= 2 and (dim & (dim - 1)) == 0:
@@ -332,6 +347,9 @@ class QuantumAssembler:
             if not (('a' <= ch <= 'z') or ('A' <= ch <= 'Z') or ('0' <= ch <= '9') or ch == '_'):
                 raise ValueError(f"{prefix}Invalid identifier '{s}': contains invalid character '{ch}'.")
 
+        if re.fullmatch(r"[iI]_?[0-9]+", s):
+            raise ValueError(f"{prefix}Invalid identifier '{s}': names like I2, I4, I8 are identity gates.")
+
         if s.upper() in cls.RESERVED_KEYWORDS:
             raise ValueError(f"{prefix}Invalid identifier '{s}': cannot use a reserved keyword or built-in gate name.")
 
@@ -344,8 +362,7 @@ class QuantumAssembler:
             raise ValueError(f"Line {line_num}: Angle inside R(...) cannot be empty.")
 
         # Handle trailing 'pi' attached without '*': e.g., '1/4pi' -> '1/4*pi'
-        if s.endswith("pi") and len(s) > 2 and s[-3] not in ("*", "/"):
-            s = s[:-2] + "*pi"
+        s = re.sub(r"(?<=[0-9.])pi", "*pi", s)
 
         try:
             result = 1.0
@@ -364,6 +381,9 @@ class QuantumAssembler:
                 else:
                     val = math.pi if factor == "pi" else (-math.pi if factor == "-pi" else float(factor))
                     result *= val
+
+            if not math.isfinite(result):
+                raise ValueError(f"Line {line_num}: Invalid angle expression 'R({expr})'.")
             return result
         except ValueError:
             raise ValueError(f"Line {line_num}: Invalid angle expression 'R({expr})'.")
