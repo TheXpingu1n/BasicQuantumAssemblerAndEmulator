@@ -1,6 +1,6 @@
 import numpy as np
 import re
-from source.assembler import Instruction, QuantumAssembler
+from assembler import Instruction, QuantumAssembler
 from typing import Dict, List
 
 
