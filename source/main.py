@@ -1,8 +1,8 @@
 import argparse
 import sys
 
-from assembler import QuantumAssembler
-from emulator import QuantumEmulator, EmulatorError
+from source.assembler import QuantumAssembler
+from source.emulator import QuantumEmulator, EmulatorError
 
 def run_source(source: str, seed=None) -> int:
     try:
