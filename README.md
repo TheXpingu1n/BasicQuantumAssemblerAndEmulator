@@ -219,9 +219,9 @@ APPLY X Q0
 
 | Name | GitHub / Role |
 | :--- | :--- |
-| **Azad Mohamed Kamal** | [@TheXpingu1n](https://github.com/TheXpingu1n) — Core Architecture, Assembler & Testing |
+| **Azad Mohamed** | [@TheXpingu1n](https://github.com/TheXpingu1n) — Core Architecture, Assembler & Testing |
+| **Mohamed Sadek** | [@MohamedSadek12](https://github.com/Mohamedsadek12) — Project Co-Author (Emulator) |
 | **Ahmed Mostafa** | Project Co-Author |
-| **Mohamed Sadek** | Project Co-Author (Emulator) |
 
 ---
 
