@@ -1,149 +1,156 @@
+<div align="center">
+
 # ⚛️ Basic Quantum Assembler & State-Vector Emulator
 
-A complete, from-scratch **Quantum Assembly Language Compiler (Assembler)** and **State-Vector Quantum Computer Simulator (Emulator)** written in pure Python and NumPy. Inspired by the theoretical foundations in Chapter 7 of *Quantum Computing for Computer Scientists* (Yanofsky & Mannucci), this engine parses custom quantum assembly code, enforces quantum-mechanical constraints at compile time, and simulates multi-qubit state evolution, entanglement, and projective measurement without relying on external quantum SDKs (such as Qiskit or Cirq).
+**A from-scratch Quantum Assembly Compiler & State-Vector Virtual Machine in pure Python & NumPy.**
 
-## ✨ Key Features
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![NumPy](https://img.shields.io/badge/NumPy-Tensor_Engine-013243?style=for-the-badge&logo=numpy&logoColor=white)](https://numpy.org/)
+[![Zero Quantum SDKs](https://img.shields.io/badge/Quantum_SDKs-None_(From_Scratch)-8A2BE2?style=for-the-badge)](#architecture--safeguards)
+[![Tests](https://img.shields.io/badge/Tests-Pytest_Suite-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
 
-* **Two-Phase Compiler & VM Architecture:**
+[📖 Language Specification](docs/LANGUAGE_SPEC.md) •
+[🧠 Engine Architecture](docs/ARCHITECTURE.md) •
+[🚀 Quick Start](#-quick-start) •
+[🧪 Examples & Demos](#-interactive-walkthroughs) •
+[👥 Team](#-contributors)
 
-  * **Phase 1 (`source/assembler.py`):** Lexical scanner, syntax parser, and static semantic analyzer that compiles human-readable quantum assembly into a typed Intermediate Representation (`Instruction` objects).
+</div>
 
-  * **Phase 2 (`source/emulator.py`):** Complex state-vector execution engine ($2^N$ amplitudes for $N$ qubits) using tensor contractions (`np.einsum`) rather than exponentially large full-register gate matrices.
+---
 
-* **Quantum-Mechanical Safeguards:**
+## 🌟 Overview
 
-  * **No-Cloning Theorem Enforcement:** Any `COPY` instruction is rejected at compile time with a `SyntaxError`.
+**Basic Quantum Assembler & State-Vector Emulator** is an end-to-end quantum circuit compiler and execution engine built without relying on external quantum frameworks (such as Qiskit or Cirq). Grounded in the mathematical formalism of Chapter 7 of *Quantum Computing for Computer Scientists* (Yanofsky & Mannucci), it bridges human-readable quantum assembly and classical state-vector simulation through two decoupled phases:
 
-  * **Unitarity Verification:** Dynamically verifies $U \cdot U^\dagger \approx I$ (within $10^{-8}$ tolerance) before applying any composite operator.
+1. **Phase 1 — Static Compiler ([`source/assembler.py`](source/assembler.py)):** Tokenizes quantum assembly source code, builds compile-time symbol tables, enforces quantum-mechanical invariants (such as the **No-Cloning Theorem**), and emits a typed Intermediate Representation (`Instruction` IR).
+2. **Phase 2 — State-Vector VM ([`source/emulator.py`](source/emulator.py)):** Simulates an $N$-qubit quantum register as a $2^N$ complex amplitude vector using localized tensor contractions (`np.einsum`), dynamic unitarity checks, projective measurement collapse, and partial-trace entanglement diagnostics.
 
-* **Zero-Copy Subregister Slicing (`SELECT`):** Slice contiguous subsets of qubits from registers—or iteratively slice existing subregisters—and apply local gates in place while preserving global entanglement.
+---
 
-* **Entanglement & Reduced Density Matrix Diagnostics:** Automatically computes the partial trace ($\rho = \text{Tr}_{\text{env}}(\vert{}\psi\rangle\langle\psi\vert{})$) and purity ($\text{Tr}(\rho^2)$) to detect whether a subregister is in a pure state or entangled with its parent system, displaying marginal outcome probabilities when entangled.
+## 📑 Documentation Hub
 
-* **Classical Control Flow & Feedforward:** Full support for `MEASURE`, conditional branching (`IF ... THEN ... ELSE`), and bounded classical loops (`WHILE ... DO`) for protocols like Quantum Teleportation.
+To keep this repository clean and scannable, deep technical references are split into dedicated guides:
 
-* **Deterministic Reproducibility:** Built-in `--seed` CLI flag to lock NumPy's PRNG for repeatable measurement outcomes.
+| Document | Focus Area | Best For |
+| :--- | :--- | :--- |
+| **[`README.md`](README.md)** *(You are here)* | Project overview, installation, CLI usage, and runnable demos | Getting started & running circuits |
+| **[`docs/LANGUAGE_SPEC.md`](docs/LANGUAGE_SPEC.md)** | Complete instruction set, lexical rules, gate matrices, and compile-time errors | Writing quantum assembly programs |
+| **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** | Tensor contraction math, subregister slicing, reduced density matrices ($\rho$), & IR contract | Extending the VM or studying internals |
+| **[`Quantum Project.pdf`](Quantum%20Project.pdf)** | Original academic specification and phase requirements | Reviewing project scope |
 
-## 🏗️ Project Architecture
+---
 
-```
+## ✨ Key Capabilities
+
+* **🛡️ Compile-Time & Runtime Quantum Safeguards:**
+  * **No-Cloning Theorem:** Any `COPY` instruction is intercepted at parse time with a `SyntaxError`.
+  * **Unitarity Enforcement:** Verifies $\|U \cdot U^\dagger - I\| \le 10^{-8}$ before applying any gate.
+  * **Memory & Loop Guards:** Caps registers at `20` qubits ($2^{20}$ amplitudes), matrices at `1024 × 1024`, and classical `WHILE` loops at `10,000` iterations.
+* **🔪 Zero-Copy Subregister Slicing (`SELECT`):** Slice contiguous qubits out of parent registers (or slice existing subregisters iteratively) to apply local gates in-place without breaking global entanglement.
+* **🔍 Automatic Entanglement Diagnostics:** Computes the reduced density matrix $\rho = \text{Tr}_{\text{env}}(|\psi\rangle\langle\psi|)$ and purity $\text{Tr}(\rho^2)$ on the fly—printing either a factored ket state or marginal outcome probabilities when a subregister is entangled with its parent system.
+* **🔁 Classical Control Flow & Feedforward:** Supports projective `MEASURE`, conditional branching (`IF ... THEN ... ELSE`), and classical loops (`WHILE ... DO`) for active error correction and teleportation.
+* **🎲 Deterministic Reproducibility:** Lock NumPy's PRNG via `--seed <int>` to reproduce probabilistic measurement collapses identically across runs.
+
+---
+
+## 📂 Repository Structure
+
+```text
 BasicQuantumAssemblerAndEmulator/
+├── docs/
+│   ├── LANGUAGE_SPEC.md          # Full syntax manual, gate reference, & error catalog
+│   └── ARCHITECTURE.md           # State-vector math, IR schema, & partial-trace internals
 ├── source/
-│   ├── assembler.py          # Tokenizer, parser, symbol tables, & static validation
-│   ├── emulator.py           # State-vector VM, tensor contraction, & reduced density matrix engine
-│   ├── main.py               # CLI entry point with UTF-8 BOM handling & --seed support
+│   ├── assembler.py              # Lexer, parser, symbol tables, & static validator
+│   ├── emulator.py               # State-vector simulator, einsum contraction, & density matrix engine
+│   ├── main.py                   # CLI runner with UTF-8 BOM support & --seed flag
 │   ├── __init__.py
-│   └── example_programs/     # Ready-to-run quantum circuits & error test cases
-│       ├── bell_hadamard.txt
-│       ├── teleportation.txt
-│       ├── phase_composition.txt
-│       ├── control_flow.txt
-│       ├── input_sample.txt
-│       └── error.txt
-├── tests/                    # Comprehensive unit & integration test suite
+│   └── example_programs/         # Ready-to-run quantum circuits & error test cases
+│       ├── bell_hadamard.txt     # 2-qubit uniform superposition
+│       ├── teleportation.txt     # 3-qubit quantum teleportation with classical feedforward
+│       ├── phase_composition.txt # Dynamic R(theta), INVERSE, & CONCAT operators
+│       ├── control_flow.txt      # Classical WHILE & IF/ELSE feedback loops
+│       ├── input_sample.txt      # Sample input verification circuit
+│       └── error.txt             # Intentional compile-time error test
+├── tests/                        # Automated pytest suite
 │   ├── conftest.py
-│   ├── test_assembler.py
-│   ├── test_emulator.py
-│   └── test_main.py
-├──
-├─  Quantum Project.pdf
-└── requirements.txt
-
+│   ├── test_assembler.py         # Parser, symbol table, & No-Cloning unit tests
+│   ├── test_emulator.py          # Gate math, entanglement, & measurement collapse tests
+│   └── test_main.py              # End-to-end CLI & exit-code integration tests
+├── Quantum Project.pdf           # Project specification
+├── requirements.txt              # Python dependencies (numpy)
+└── README.md
 ```
+
+---
 
 ## 🚀 Quick Start
 
-### 1. Clone & Set Up Environment
+### 1. Clone & Install Dependencies
 
-```
+```bash
 git clone https://github.com/TheXpingu1n/BasicQuantumAssemblerAndEmulator.git
 cd BasicQuantumAssemblerAndEmulator
 
 python3 -m venv .venv
 source .venv/bin/activate      # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-
 ```
 
-### 2. Run a Quantum Program
+### 2. Execute a Quantum Circuit
 
-Execute any `.txt` assembly file from the project root using `source/main.py`:
+Run any assembly file from the project root using [`source/main.py`](source/main.py):
 
-```
-# Run Quantum Teleportation with a fixed random seed for reproducible measurements
+```bash
+# Run Quantum Teleportation with a deterministic random seed
 python3 source/main.py source/example_programs/teleportation.txt --seed 42
 
-# Run Two-Qubit Hadamard Superposition
+# Run 2-Qubit Hadamard Superposition
 python3 source/main.py source/example_programs/bell_hadamard.txt --seed 7
 
+# Run Phase Rotation & Gate Composition
+python3 source/main.py source/example_programs/phase_composition.txt
 ```
 
-### 3. Run the Test Suite
+### 3. Run the Automated Test Suite
 
-Verify all assembler rules, matrix combinators, and emulator physics using `pytest`:
-
-```
+```bash
 pytest -v
-
 ```
 
-## 📖 Quantum Assembly Language Reference
+---
 
-### Built-in Quantum Gates
+## 🧪 Interactive Walkthroughs
 
-| Gate | Qubits | Dimension | Description | 
-| ----- | ----- | ----- | ----- | 
-| `H` | 1 | $2 \times 2$ | Hadamard gate — creates equal superposition from basis states | 
-| `X`, `Y`, `Z` | 1 | $2 \times 2$ | Pauli bit-flip (`X`), bit+phase-flip (`Y`), and phase-flip (`Z`) gates | 
-| `R(theta)` | 1 | $2 \times 2$ | Phase-shift gate $\text{diag}(1, e^{i\theta})$ — supports `pi`, fractions (`1/4*pi`), and shorthand (`1/4pi`) | 
-| `CNOT` | 2 | $4 \times 4$ | Controlled-NOT gate — flips target qubit when control qubit is $\vert{}1\rangle$ | 
-| `SWAP` | 2 | $4 \times 4$ | Exchanges the states of two adjacent qubits | 
-| `I2`, `I4`, `I8`, `I<N>` | $k$ | $N \times N$ | Identity operators for any power-of-2 dimension $N = 2^k \ge 2$ (e.g., `I16`, `I_32`) | 
+### Example 1: Quantum Teleportation ([`teleportation.txt`](source/example_programs/teleportation.txt))
 
-### Instruction Set
+Teleports the $|1\rangle$ state of qubit `Q0` onto target qubit `Q2` using a shared Bell pair across `(Q1, Q2)`, Bell-basis measurement on Alice's qubits, and classical `IF` feedforward corrections.
 
-| Instruction | Syntax | Semantics | 
-| ----- | ----- | ----- | 
-| **Initialize** | `INITIALIZE R [bits]`  `INITIALIZE R N` | Allocates register `R` in basis state `[bits]` (e.g., `[100]`), $N$ zero qubits (`N`), or 8 zero qubits by default. | 
-| **Select** | `SELECT S R OFFSET N` | Creates a zero-copy subregister view `S` of `N` contiguous qubits starting at `OFFSET` inside `R`. | 
-| **Tensor** | `U TENSOR U1 U2` | Computes the Kronecker product $U = U_1 \otimes U_2$ for parallel gate execution. | 
-| **Concat** | `U CONCAT U1 U2` | Composes sequential same-size gates $U = U_2 \cdot U_1$ ($U_1$ executes first, then $U_2$). | 
-| **Inverse** | `U INVERSE U1` | Computes the conjugate transpose $U = U_1^\dagger$ to invert unitary operations. | 
-| **Apply** | `APPLY U R` | Evolves register or subregister `R` under unitary operator `U` ($\dim(U) = 2^{\text{qubits}(R)}$). | 
-| **Measure** | `MEASURE R RES` | Performs projective measurement in the computational basis, collapses state, and stores bitstring in `RES`. | 
-| **Branch** | `IF RES = VAL THEN <op1> [ELSE <op2>]` | Executes `<op1>` if classical variable `RES` equals `VAL`, otherwise `<op2>`. | 
-| **Loop** | `WHILE RES <op> VAL DO <op>` | Repeats `<op>` while `RES` satisfies `=`, `==`, or `!=` `VAL` (capped at 10,000 iterations). | 
-| **Copy** | `COPY ...` | **Forbidden.** Immediately rejected by the assembler per the No-Cloning Theorem. | 
+```text
+INITIALIZE SYS [100]          // q0 = |1> (payload), q1 = |0>, q2 = |0>
+SELECT Q0 SYS 0 1             // Alice's message qubit
+SELECT Q1 SYS 1 1             // Alice's half of the EPR pair
+SELECT Q2 SYS 2 1             // Bob's half of the EPR pair
+SELECT EPR SYS 1 2            // Joint 2-qubit slice (q1, q2)
+SELECT ALICE SYS 0 2          // Joint 2-qubit slice (q0, q1)
 
-## 🧪 Example: Quantum Teleportation
-
-The snippet below (`source/example_programs/teleportation.txt`) teleports the $\vert{}1\rangle$ state from Alice's message qubit (`Q0`) to Bob's target qubit (`Q2`) using an entangled Bell pair (`EPR`) and classical feedforward corrections:
-
-```
-// Setup 3-qubit system: Q0 = |1> (payload), Q1 = |0>, Q2 = |0>
-INITIALIZE SYS [100]
-SELECT Q0 SYS 0 1
-SELECT Q1 SYS 1 1
-SELECT Q2 SYS 2 1
-SELECT EPR SYS 1 2
-SELECT ALICE SYS 0 2
-
-// Entangle Q1 & Q2 into a Bell pair, then entangle Q0 with Q1
-HI TENSOR H I2
-APPLY HI EPR
+HI TENSOR H I2                // Build 4x4 operator (H ⊗ I2)
+APPLY HI EPR                  // Create Bell pair |Φ+> across Q1 & Q2
 APPLY CNOT EPR
-APPLY CNOT ALICE
+APPLY CNOT ALICE              // Entangle payload Q0 with EPR pair
 APPLY H Q0
 
-// Bell-basis measurement & classical feedforward to reconstruct |1> on Q2
-MEASURE Q1 M1
+MEASURE Q1 M1                 // Bell measurement
 MEASURE Q0 M0
-IF M1 = 1 THEN APPLY X Q2
+IF M1 = 1 THEN APPLY X Q2     // Classical feedforward corrections
 IF M0 = 1 THEN APPLY Z Q2
-
 ```
 
-```
+<details>
+<summary><b>📟 View Sample Terminal Output (<code>--seed</code> resulting in <code>M1 = 1, M0 = 1</code>)</b></summary>
+
+```text
 |SYS> = |100>
 |Q0> = |1>
 |Q1> = |0>
@@ -168,13 +175,56 @@ M0 = 1
 |SYS> = -|111>
 |Q2> = |1>
 |SYS> = |111>
-
 ```
 
-## 👥 Authors 
+> Regardless of which classical pair `(M0, M1)` is measured, `Q2` deterministically collapses to $|1\rangle$.
 
-* **Azad Mohamed** 
+</details>
 
-* **Ahmed Mostafa** 
+---
 
-* **Mohamed Sadek** 
+### Example 2: Phase Rotations & Unitary Composition ([`phase_composition.txt`](source/example_programs/phase_composition.txt))
+
+Demonstrates dynamic phase gates `R(theta)`, conjugate transpose via `INVERSE`, and sequential gate chaining via `CONCAT`. Because $R(-\pi/4) \cdot R(\pi/4) = I$, the composite gate `FULL` reduces cleanly to `H`.
+
+```text
+INITIALIZE REG [01]
+SELECT Q0 REG 0 1
+SELECT Q1 REG 1 1
+T_INV INVERSE R(1/4*pi)       // R(-pi/4)
+STEP1 CONCAT H R(1/4*pi)      // R(pi/4) · H
+FULL CONCAT STEP1 T_INV       // R(-pi/4) · R(pi/4) · H = H
+APPLY FULL Q1
+APPLY X Q0
+```
+
+<details>
+<summary><b>📟 View Terminal Output</b></summary>
+
+```text
+|REG> = |01>
+|Q0> = |0>
+|Q1> = |1>
+|Q1> = 0.7071|0>-0.7071|1>
+|REG> = 0.7071|00>-0.7071|01>
+|Q0> = |1>
+|REG> = 0.7071|10>-0.7071|11>
+```
+
+</details>
+
+---
+
+## 👥 Contributors
+
+| Name | GitHub / Role |
+| :--- | :--- |
+| **Azad Mohamed Kamal** | [@TheXpingu1n](https://github.com/TheXpingu1n) — Core Architecture, Assembler & Emulator |
+| **Ahmed Mostafa Abdelkader** | Project Co-Author & Quantum Circuit Validation |
+| **Mohamed Sadek Youssef** | Project Co-Author & Testing |
+
+---
+
+<div align="center">
+  <sub>Built from scratch with Python & NumPy • <a href="docs/LANGUAGE_SPEC.md">Read the Language Spec →</a></sub>
+</div>
