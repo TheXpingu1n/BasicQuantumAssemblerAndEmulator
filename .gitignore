@@ -3,9 +3,9 @@
 .vscode/
 __pycache__/
 .coverage
-temp_spec(not for submission).pdf
-Quantum Assembler and Emulator Documentation (FOR SUBMISSION).pdf
-Quantum Assembler and Emulator Documentation (FOR SUBMISSION).docx
-Quantum Assembler and Emulator Documentation.pdf
+'temp_spec(not for submission)'.pdf
+'Quantum Assembler and Emulator Documentation (FOR SUBMISSION)'.pdf
+'Quantum Assembler and Emulator Documentation (FOR SUBMISSION)'.docx
+'Quantum Assembler and Emulator Documentation'.pdf
 .env
-Input-output sample.txt
+'Input-output sample'.txt
