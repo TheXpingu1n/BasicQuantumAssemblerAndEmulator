@@ -219,9 +219,9 @@ APPLY X Q0
 
 | Name | GitHub / Role |
 | :--- | :--- |
-| **Azad Mohamed Kamal** | [@TheXpingu1n](https://github.com/TheXpingu1n) — Core Architecture, Assembler & Emulator |
-| **Ahmed Mostafa Abdelkader** | Project Co-Author & Quantum Circuit Validation |
-| **Mohamed Sadek Youssef** | Project Co-Author & Testing |
+| **Azad Mohamed** | [@TheXpingu1n](https://github.com/TheXpingu1n) — Core Architecture, Assembler & Testing |
+| **Mohamed Sadek** | [@MohamedSadek12](https://github.com/Mohamedsadek12) — Project Co-Author & Editor (Emulator) |
+| **Ahmed Mostafa** | [@AhmedMostafa81](https://github.com/AhmedMostafa81) — Project Co-Author |
 
 ---
 
