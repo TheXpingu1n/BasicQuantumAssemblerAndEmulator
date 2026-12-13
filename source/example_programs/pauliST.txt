@@ -1,0 +1,19 @@
+﻿// S gate = R(pi/2), T gate = R(pi/4)
+// You can use R(1/2*pi) and R(1/4*pi) directly inside TENSOR or CONCAT
+
+// Build CZ (4x4) = (I2 ⊗ H) * CNOT * (I2 ⊗ H)
+IH TENSOR I2 H
+TMP1 CONCAT IH CNOT
+CZ_GATE CONCAT TMP1 IH
+
+// Test S and T gates on superposition state (phase shifts become visible)
+INITIALIZE Q1 [0]
+APPLY H Q1
+APPLY R(1/2*pi) Q1
+APPLY R(1/4*pi) Q1
+MEASURE Q1 RES1
+
+// Test CZ_GATE (4x4): flips phase of |11> -> -|11>
+INITIALIZE Q2 [11]
+APPLY CZ_GATE Q2
+MEASURE Q2 RES2

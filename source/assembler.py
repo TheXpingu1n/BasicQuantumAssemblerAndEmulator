@@ -185,7 +185,7 @@ class QuantumAssembler:
                     opcode="INVERSE",
                     args={"result": u, "matrix": tokens[2]},
                     line_num=line_num)
-            case "APPLY":
+            case "APPLY": # APPLY U R
                 if len(tokens) != 3:
                     raise SyntaxError(f"Line {line_num}: APPLY requires syntax 'APPLY U R'.")
                 u_dim = self._get_matrix_dim(tokens[1], line_num)
