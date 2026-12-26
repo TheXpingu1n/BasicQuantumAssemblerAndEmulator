@@ -262,7 +262,9 @@ class QuantumEmulator:
                 raise EmulatorError(f"WHILE loop ran more than {self.max_loop_iterations} times. "
                                     f"It may never stop; check that its body can change '{args['var']}'", line_num)
             
-            self._run(args["body_instr"])
+            body = args["body_instr"]
+            for instruction in body if isinstance(body, list) else [body]:
+                self._run(instruction)
 
 
     # Core quantum operations

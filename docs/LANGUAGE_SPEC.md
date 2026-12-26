@@ -93,11 +93,17 @@ IF RES = VALUE THEN <instruction_1> [ELSE <instruction_2>]
 
 // Bounded classical loop (supports =, ==, and !=)
 WHILE RES <op> VALUE DO <instruction>
+
+// Multi-instruction loop body
+WHILE RES <op> VALUE DO
+    <instruction_1>
+    <instruction_2>
+ENDWHILE
 ```
 
 * **Static Declaration Check:** `RES` must be registered by a preceding `MEASURE` instruction before appearing in `IF` or `WHILE`.
 * **Value Comparison:** Condition values (`01` or `[01]`) are compared numerically against the measured bitstring.
-* **Single-Instruction Bodies:** Branch and loop bodies accept any valid single quantum instruction (e.g., `APPLY`, `MEASURE`, or nested `IF`).
+* **Loop Bodies:** A `WHILE` body may contain one instruction on the `DO` line or multiple instructions between `DO` and `ENDWHILE`. Blocks can be nested. The existing single-instruction `IF` branch syntax is unchanged.
 
 ---
 

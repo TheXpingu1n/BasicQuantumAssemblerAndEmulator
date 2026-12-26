@@ -182,6 +182,18 @@ class TestMeasurementAndControlFlow:
                 max_loop_iterations=5,
             )
 
+    def test_while_loop_executes_multiple_instructions_per_iteration(self):
+        emu = run_program("""
+        INITIALIZE Q [0]
+        MEASURE Q M
+        WHILE M = 0 DO
+            APPLY X Q
+            MEASURE Q M
+        ENDWHILE
+        """)
+        assert emu.classical_memory["M"] == "1"
+        np.testing.assert_allclose(emu.state_vectors["Q"], [0, 1])
+
 
 class TestAnchorPrograms:
     def test_bell_hadamard_program(self):

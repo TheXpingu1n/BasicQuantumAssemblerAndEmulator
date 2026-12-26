@@ -196,6 +196,23 @@ class TestMeasurementControlFlowAndConstraints:
         assert while_instr.args["value"] == "11"
         assert while_instr.args["body_instr"].opcode == "MEASURE"
 
+    def test_multiline_while_body_and_nested_block(self):
+        src = """
+        INITIALIZE Q [0]
+        MEASURE Q M
+        WHILE M = 0 DO
+            APPLY X Q
+            WHILE M = 0 DO
+                MEASURE Q M
+            ENDWHILE
+        ENDWHILE
+        """
+        instrs = QuantumAssembler().parse(src)
+        outer_loop = instrs[2]
+        assert outer_loop.opcode == "WHILE"
+        assert [instr.opcode for instr in outer_loop.args["body_instr"]] == ["APPLY", "WHILE"]
+        assert outer_loop.args["body_instr"][1].args["body_instr"][0].opcode == "MEASURE"
+
     @pytest.mark.parametrize(
         ("src", "exc"),
         [
@@ -211,6 +228,8 @@ class TestMeasurementControlFlowAndConstraints:
             ("INITIALIZE Q 1\nMEASURE Q M\nIF M = 2 THEN APPLY X Q", ValueError),
             ("INITIALIZE Q 1\nMEASURE Q M\nWHILE M = 1 APPLY X Q", SyntaxError),
             ("INITIALIZE Q 1\nMEASURE Q M\nWHILE M = 1 DO", SyntaxError),
+            ("INITIALIZE Q 1\nMEASURE Q M\nWHILE M = 1 DO\nAPPLY X Q", SyntaxError),
+            ("ENDWHILE", SyntaxError),
             ("INITIALIZE Q 1\nMEASURE Q M\nWHILE M = abc DO MEASURE Q M", ValueError),
         ],
     )

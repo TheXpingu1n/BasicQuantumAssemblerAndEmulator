@@ -15,7 +15,7 @@ class QuantumAssembler:
     RESERVED_KEYWORDS = {
         "INITIALIZE", "SELECT", "TENSOR", "CONCAT", "INVERSE",
         "APPLY", "MEASURE", "IF", "THEN", "ELSE", "WHILE", "DO", "COPY",
-        "H", "X", "Y", "Z", "CNOT", "SWAP"
+        "ENDWHILE", "H", "X", "Y", "Z", "CNOT", "SWAP"
     }
     def __init__(self):
         # Symbol tables for semantic validation
@@ -44,13 +44,64 @@ class QuantumAssembler:
 
     def parse(self, source_code: str) -> list:
         self.__init__() # start every program with clean symbol tables
-        instructions = []
-
-        for line_num, tokens in self.tokenize(source_code):
-            instr = self._parse_instruction(tokens, line_num)
-            instructions.append(instr)
-
+        lines = self.tokenize(source_code)
+        instructions, _ = self._parse_lines(lines, 0)
         return instructions
+
+    def _parse_lines(self, lines, index: int, while_line_num: int = 0):
+        instructions = []
+        while index < len(lines):
+            line_num, tokens = lines[index]
+            if tokens[0].upper() == "ENDWHILE":
+                if len(tokens) != 1:
+                    raise SyntaxError(f"Line {line_num}: ENDWHILE takes no arguments.")
+                if not while_line_num:
+                    raise SyntaxError(f"Line {line_num}: ENDWHILE without a matching WHILE.")
+                return instructions, index + 1
+
+            if (tokens[0].upper() == "WHILE" and len(tokens) == 5
+                    and tokens[4].upper() == "DO"):
+                instruction, index = self._parse_while_block(lines, index)
+            else:
+                instruction = self._parse_instruction(tokens, line_num)
+                index += 1
+            instructions.append(instruction)
+
+        if while_line_num:
+            raise SyntaxError(f"Line {while_line_num}: WHILE block is missing ENDWHILE.")
+        return instructions, index
+
+    def _parse_while_block(self, lines, index: int):
+        line_num, tokens = lines[index]
+        condition = self._parse_while_condition(tokens, line_num)
+        body, next_index = self._parse_lines(lines, index + 1, line_num)
+        if not body:
+            raise SyntaxError(f"Line {line_num}: WHILE block must contain at least one instruction.")
+
+        return Instruction(
+            opcode="WHILE",
+            args={**condition, "body_instr": body},
+            line_num=line_num,
+        ), next_index
+
+    def _parse_while_condition(self, tokens: List[str], line_num: int) -> Dict[str, str]:
+        upper_tokens = [t.upper() for t in tokens]
+        if "DO" not in upper_tokens:
+            raise SyntaxError(f"Line {line_num}: WHILE statement requires 'DO'.")
+
+        do_idx = upper_tokens.index("DO")
+        if do_idx != 4 or tokens[2] not in ("=", "==", "!="):
+            raise SyntaxError(f"Line {line_num}: Invalid WHILE condition syntax. Expected 'WHILE RES = VALUE DO ...'.")
+
+        res_var, cond_val = tokens[1], tokens[3]
+        if res_var not in self.classical_vars:
+            raise SyntaxError(f"Line {line_num}: Classical variable '{res_var}' used before MEASURE.")
+
+        clean_val = cond_val[1:-1] if (cond_val.startswith("[") and cond_val.endswith("]")) else cond_val
+        if not clean_val or any(c not in "01" for c in clean_val):
+            raise ValueError(f"Line {line_num}: Condition value '{cond_val}' must be a valid bitstring.")
+
+        return {"var": res_var, "op": tokens[2], "value": clean_val}
 
     def _parse_instruction(self, tokens: List[str], line_num: int) -> Instruction:
         if not tokens:
@@ -276,23 +327,8 @@ class QuantumAssembler:
 
             case "WHILE":
                 # Syntax: WHILE RES = VALUE DO <instr>
-                upper_tokens = [t.upper() for t in tokens]
-                if "DO" not in upper_tokens:
-                    raise SyntaxError(f"Line {line_num}: WHILE statement requires 'DO'.")
-
-                do_idx = upper_tokens.index("DO")
-                if do_idx != 4 or tokens[2] not in ("=", "==", "!="):
-                    raise SyntaxError(f"Line {line_num}: Invalid WHILE condition syntax. Expected 'WHILE RES = VALUE DO ...'.")
-
-                res_var, cond_val = tokens[1], tokens[3]
-                if res_var not in self.classical_vars:
-                    raise SyntaxError(f"Line {line_num}: Classical variable '{res_var}' used before MEASURE.")
-
-                clean_val = cond_val[1:-1] if (cond_val.startswith("[") and cond_val.endswith("]")) else cond_val
-                if not clean_val or any(c not in "01" for c in clean_val):
-                    raise ValueError(f"Line {line_num}: Condition value '{cond_val}' must be a valid bitstring.")
-
-                body_tokens = tokens[do_idx + 1:]
+                condition = self._parse_while_condition(tokens, line_num)
+                body_tokens = tokens[5:]
                 if not body_tokens:
                     raise SyntaxError(f"Line {line_num}: Missing instruction after 'DO'.")
 
@@ -300,12 +336,7 @@ class QuantumAssembler:
 
                 return Instruction(
                     opcode="WHILE",
-                    args={
-                        "var": res_var,
-                        "op": tokens[2],
-                        "value": clean_val,
-                        "body_instr": body_instr
-                    },
+                    args={**condition, "body_instr": body_instr},
                     line_num=line_num
                 )
             case _:

@@ -53,7 +53,7 @@ Each parsed line produces an `Instruction(opcode: str, args: Dict[str, Any], lin
 | `APPLY` | `{"matrix": str, "register": str}` | Target can be either a root register or a subregister. |
 | `MEASURE` | `{"register": str, "result": str}` | Collapses `register` in place and writes bitstring to `classical_memory[result]`. |
 | `IF` | `{"var": str, "value": str, "then_instr": Instruction, "else_instr": Instruction \| None}` | Supports recursive single-instruction branches. |
-| `WHILE` | `{"var": str, "op": str, "value": str, "body_instr": Instruction}` | Guarded by `max_loop_iterations = 10_000`. |
+| `WHILE` | `{"var": str, "op": str, "value": str, "body_instr": Instruction \| list[Instruction]}` | Guarded by `max_loop_iterations = 10_000`; list bodies support `ENDWHILE` blocks. |
 
 ---
 
